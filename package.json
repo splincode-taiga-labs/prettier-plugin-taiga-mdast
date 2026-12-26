@@ -1,0 +1,48 @@
+{
+    "name": "prettier-plugin-taiga-mdast",
+    "version": "0.1.0",
+    "description": "Use file-specific Prettier configuration for Markdown fenced code blocks",
+    "keywords": [
+        "prettier",
+        "prettier-plugin",
+        "markdown",
+        "mdast",
+        "fenced-code",
+        "taiga-ui"
+    ],
+    "homepage": "https://github.com/splincode-taiga-labs/prettier-plugin-taiga-mdast#readme",
+    "bugs": {
+        "url": "https://github.com/splincode-taiga-labs/prettier-plugin-taiga-mdast/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/splincode-taiga-labs/prettier-plugin-taiga-mdast.git"
+    },
+    "license": "MIT",
+    "type": "module",
+    "exports": "./index.mjs",
+    "main": "./index.mjs",
+    "files": [
+        "index.mjs"
+    ],
+    "scripts": {
+        "test": "node --test test/*.test.mjs",
+        "test:pack": "node scripts/smoke-pack.mjs",
+        "format": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --write",
+        "format:check": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --check"
+    },
+    "devDependencies": {
+        "@taiga-ui/prettier-config": "0.577.0",
+        "prettier": "3.10.2",
+        "prettier-plugin-astro": "0.14.1"
+    },
+    "peerDependencies": {
+        "prettier": "^3.8.4"
+    },
+    "engines": {
+        "node": ">=20.19.0"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}
