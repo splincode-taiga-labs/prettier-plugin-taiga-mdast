@@ -38,7 +38,6 @@
         "typecheck": "tsc -p tsconfig.test.json",
         "prepack": "npm run build",
         "test": "npm run build && npm run typecheck && node --test test/*.test.ts",
-        "test:pack": "node scripts/smoke-pack.ts",
         "format": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --write",
         "format:check": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --check"
     },

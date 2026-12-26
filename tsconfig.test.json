@@ -3,9 +3,5 @@
     "compilerOptions": {
         "noEmit": true
     },
-    "include": [
-        "index.ts",
-        "test/**/*.test.ts",
-        "scripts/**/*.ts"
-    ]
+    "include": ["index.ts", "test/**/*.test.ts"]
 }

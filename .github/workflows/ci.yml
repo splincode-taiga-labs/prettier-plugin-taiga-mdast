@@ -36,4 +36,4 @@ jobs:
       - name: Check formatting
         if: matrix.prettier == '3.10.2'
         run: npm run format:check
-      - run: npm run test:pack
+      - run: npm pack --dry-run
