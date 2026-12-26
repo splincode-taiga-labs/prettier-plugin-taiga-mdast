@@ -2,8 +2,6 @@
 
 Formats Markdown code fences using the Prettier overrides for each language.
 
-Install after npm publication:
-
 ```bash
 npm i -D prettier-plugin-taiga-mdast
 ```
@@ -25,8 +23,3 @@ export default {
 ```
 
 The Taiga config is optional. Overrides match a virtual `snippet.<extension>` next to the Markdown file.
-
-## Releases
-
-Weekdays at 06:00 Moscow. Publish the initial version from `main`, then configure npm Trusted Publishing for
-`publish.yml` (environment `npm`). Use **Publish to npm** in Actions to plan or publish manually.
