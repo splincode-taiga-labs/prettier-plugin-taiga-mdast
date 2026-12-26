@@ -1,10 +1,17 @@
 name: Publish to npm
 
 on:
+  release:
+    types: [published]
   schedule:
     - cron: '0 3 * * 1-5'
+    - cron: '37 3,6 * * 1-5'
   workflow_dispatch:
     inputs:
+      tag:
+        description: Existing GitHub release tag (empty = next minor)
+        type: string
+        default: ''
       publish:
         description: Publish the candidate (unchecked = plan only)
         type: boolean
@@ -23,7 +30,9 @@ env:
 
 jobs:
   plan:
-    if: github.repository == 'splincode-taiga-labs/prettier-plugin-taiga-mdast' && github.ref == 'refs/heads/main'
+    if:
+      github.repository == 'splincode-taiga-labs/prettier-plugin-taiga-mdast' && (github.event_name == 'release' ||
+      github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -46,6 +55,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          MANUAL_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$(TZ=Europe/Moscow date +%u)" -gt 5 ]]; then
@@ -54,61 +64,95 @@ jobs:
 
           status="$(curl --silent --show-error --retry 2 --max-time 30 --output registry.json \
             --write-out '%{http_code}' "${NPM_CONFIG_REGISTRY}${PACKAGE}")"
-          case "$status" in
-            404)
-              [[ -z "$(git tag --list 'v[0-9]*')" ]] || { echo 'npm package missing but release tags exist'; exit 1; }
-              version="$(node -p 'require("./package.json").version')"
-              ;;
-            200)
-              latest="$(jq -er '."dist-tags".latest' registry.json)"
-              [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-              ref="$(jq -er --arg version "$latest" '.versions[$version].gitHead' registry.json)"
-              repository="$(jq -er --arg version "$latest" '.versions[$version].repository.url' registry.json)"
-              [[ "$ref" =~ ^[0-9a-f]{40}$ && "$repository" == "git+https://github.com/$GITHUB_REPOSITORY.git" ]]
-              git merge-base --is-ancestor "$ref" HEAD
+          if [[ -n "$MANUAL_TAG" ]]; then
+            [[ "$MANUAL_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git fetch --no-tags origin main:refs/remotes/origin/main
+            target="$(git rev-parse "refs/tags/$MANUAL_TAG^{commit}")"
+            git merge-base --is-ancestor "$target" origin/main
+            [[ "$(gh release view "$MANUAL_TAG" --json isDraft --jq .isDraft)" == false ]]
+            version="${MANUAL_TAG#v}"
+            case "$status" in
+              404) ;;
+              200)
+                if jq -e --arg version "$version" '.versions | has($version)' registry.json >/dev/null; then
+                  jq -e --arg version "$version" --arg sha "$target" --arg url "git+https://github.com/$GITHUB_REPOSITORY.git" \
+                    '.versions[$version] | .gitHead == $sha and .repository.url == $url' registry.json
+                  printf 'version=%s\nref=%s\npublished=true\n' "$version" "$target" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                latest="$(jq -er '."dist-tags".latest' registry.json)"
+                [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+                [[ "$(jq -er --arg version "$latest" '.versions[$version].repository.url' registry.json)" == "git+https://github.com/$GITHUB_REPOSITORY.git" ]]
+                [[ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)" == "$version" ]]
+                ;;
+              *) echo "npm registry returned HTTP $status"; exit 1 ;;
+            esac
+          else
+            target="$GITHUB_SHA"
+            case "$status" in
+              404)
+                [[ -z "$(git tag --list 'v[0-9]*')" ]] || { echo 'npm package missing but release tags exist'; exit 1; }
+                version="$(node -p 'require("./package.json").version')"
+                ;;
+              200)
+                latest="$(jq -er '."dist-tags".latest' registry.json)"
+                [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+                ref="$(jq -er --arg version "$latest" '.versions[$version].gitHead' registry.json)"
+                repository="$(jq -er --arg version "$latest" '.versions[$version].repository.url' registry.json)"
+                [[ "$ref" =~ ^[0-9a-f]{40}$ && "$repository" == "git+https://github.com/$GITHUB_REPOSITORY.git" ]]
+                git merge-base --is-ancestor "$ref" HEAD
 
-              if git show-ref --verify --quiet "refs/tags/v$latest"; then
+                if git show-ref --verify --quiet "refs/tags/v$latest"; then
+                  [[ "$(git rev-parse "v$latest^{commit}")" == "$ref" ]]
+                fi
+                if ! gh release view "v$latest" --json tagName >/dev/null; then
+                  # npm succeeded earlier; finish the GitHub release without publishing again.
+                  printf 'version=%s\nref=%s\npublished=true\n' "$latest" "$ref" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
                 [[ "$(git rev-parse "v$latest^{commit}")" == "$ref" ]]
-              fi
-              if ! gh release view "v$latest" --json tagName >/dev/null; then
-                # npm succeeded earlier; finish the GitHub release without publishing again.
-                printf 'version=%s\nref=%s\npublished=true\n' "$latest" "$ref" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-              [[ "$(git rev-parse "v$latest^{commit}")" == "$ref" ]]
-              if git diff --quiet "$ref" HEAD -- index.ts package.json package-lock.json tsconfig.json README.md LICENSE; then
-                echo 'No package changes since the last release.'
-                exit 0
-              fi
-              IFS=. read -r major minor patch <<< "$latest"
-              version="$major.$((minor + 1)).0"
-              [[ "$(jq --arg version "$version" '.versions | has($version)' registry.json)" == false ]]
-              ;;
-            *)
-              echo "npm registry returned HTTP $status"
-              exit 1
-              ;;
-          esac
+                if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+                  published_at="$(jq -er --arg version "$latest" '.time[$version]' registry.json)"
+                  if [[ "$(TZ=Europe/Moscow date -d "$published_at" +%F)" == "$(TZ=Europe/Moscow date +%F)" ]]; then
+                    echo 'Already released today.'
+                    exit 0
+                  fi
+                fi
+                if git diff --quiet "$ref" HEAD -- index.ts package.json package-lock.json tsconfig.json README.md LICENSE; then
+                  echo 'No package changes since the last release.'
+                  exit 0
+                fi
+                IFS=. read -r major minor patch <<< "$latest"
+                version="$major.$((minor + 1)).0"
+                [[ "$(jq --arg version "$version" '.versions | has($version)' registry.json)" == false ]]
+                ;;
+              *)
+                echo "npm registry returned HTTP $status"
+                exit 1
+                ;;
+            esac
 
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if git show-ref --verify --quiet "refs/tags/v$version"; then
-            echo "Tag v$version already exists; reconcile before publishing."
-            exit 1
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if git show-ref --verify --quiet "refs/tags/v$version"; then
+              echo "Tag v$version already exists; reconcile before publishing."
+              exit 1
+            fi
           fi
           conclusion="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-            -f branch=main -f event=push -f head_sha="$GITHUB_SHA" -f per_page=1 \
+            -f branch=main -f event=push -f head_sha="$target" -f per_page=1 \
             --jq '.workflow_runs[0].conclusion // ""')"
           if [[ "$conclusion" != success ]]; then
-            echo "Skipping: CI has not succeeded for $GITHUB_SHA."
+            echo "CI has not succeeded for $target."
+            [[ -z "$MANUAL_TAG" ]] || exit 1
             exit 0
           fi
-          printf 'version=%s\nref=%s\npublished=false\n' "$version" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\nref=%s\npublished=false\n' "$version" "$target" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: plan
     if:
-      needs.plan.outputs.version != '' && needs.plan.outputs.published == 'false' && (github.event_name == 'schedule' ||
-      inputs.publish)
+      needs.plan.outputs.version != '' && needs.plan.outputs.published == 'false' && (github.event_name !=
+      'workflow_dispatch' || inputs.publish)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm
@@ -144,8 +188,8 @@ jobs:
     needs: [plan, publish]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.version != '' &&
-      (needs.plan.outputs.published == 'true' || needs.publish.result == 'success') && (github.event_name == 'schedule'
-      || inputs.publish) }}
+      (needs.plan.outputs.published == 'true' || needs.publish.result == 'success') && (github.event_name !=
+      'workflow_dispatch' || inputs.publish) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
