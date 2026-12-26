@@ -20,21 +20,34 @@
     },
     "license": "MIT",
     "type": "module",
-    "exports": "./index.mjs",
-    "main": "./index.mjs",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
     "files": [
-        "index.mjs"
+        "dist/index.js",
+        "dist/index.d.ts"
     ],
     "scripts": {
-        "test": "node --test test/*.test.mjs",
-        "test:pack": "node scripts/smoke-pack.mjs",
+        "build": "tsc -p tsconfig.json",
+        "typecheck": "tsc -p tsconfig.test.json",
+        "prepack": "npm run build",
+        "test": "npm run build && npm run typecheck && node --test test/*.test.ts",
+        "test:pack": "node scripts/smoke-pack.ts",
         "format": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --write",
         "format:check": "prettier . --ignore-path .gitignore --ignore-path .prettierignore --check"
     },
     "devDependencies": {
         "@taiga-ui/prettier-config": "0.577.0",
+        "@types/node": "24.19.5",
         "prettier": "3.10.2",
-        "prettier-plugin-astro": "0.14.1"
+        "prettier-plugin-astro": "0.14.1",
+        "typescript": "6.0.3"
     },
     "peerDependencies": {
         "prettier": "^3.8.4"

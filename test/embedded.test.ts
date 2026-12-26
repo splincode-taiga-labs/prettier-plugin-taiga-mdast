@@ -4,15 +4,21 @@ import {resolve, join} from 'node:path';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {format, resolveConfig} from 'prettier';
+import type {Options} from 'prettier';
 
 const filepath = resolve('test/fixtures/taiga/index.md');
 const config = await resolveConfig(filepath, {editorconfig: true});
-const md = (source, options = {}) => format(source, {...config, filepath, ...options});
-const fence = (language, source) => '```' + language + '\n' + source + '\n```\n';
+const md = (source: string, options: Options = {}) =>
+    format(source, {...config, filepath, ...options});
+const fence = (language: string, source: string) =>
+    '```' + language + '\n' + source + '\n```\n';
 
-async function standalone(extension, source) {
+async function standalone(extension: string, source: string) {
     const file = resolve('test/fixtures/taiga/snippet.' + extension);
-    return format(source, {...(await resolveConfig(file, {editorconfig: true})), filepath: file});
+    return format(source, {
+        ...(await resolveConfig(file, {editorconfig: true})),
+        filepath: file,
+    });
 }
 
 const source = 'function f(){if(true){return 1;}}';
@@ -44,9 +50,11 @@ for (const [language, extension, input] of [
 
 test('Markdown text and nested code retain their own indentation', async () => {
     const formatted = (await standalone('ts', source)).trimEnd();
-    const list = '- Example\n\n' + fence('ts title="demo"', source).replace(/^./gm, '  $&');
+    const list =
+        '- Example\n\n' + fence('ts title="demo"', source).replace(/^./gm, '  $&');
     const quote = fence('ts', source).replace(/^./gm, '> $&');
-    const expectedList = '- Example\n\n' + fence('ts title="demo"', formatted).replace(/^./gm, '  $&');
+    const expectedList =
+        '- Example\n\n' + fence('ts title="demo"', formatted).replace(/^./gm, '  $&');
     const expectedQuote = fence('ts', formatted).replace(/^./gm, '> $&');
 
     assert.equal(await md(list), expectedList);
@@ -56,7 +64,8 @@ test('Markdown text and nested code retain their own indentation', async () => {
 });
 
 test('blank lines inside nested code do not gain trailing spaces', async () => {
-    const input = '- Example\n\n  ```ts\n  function f(){if(true){return 1;}\n\n  return 0;}\n  ```\n';
+    const input =
+        '- Example\n\n  ```ts\n  function f(){if(true){return 1;}\n\n  return 0;}\n  ```\n';
     const result = await md(input);
 
     assert.doesNotMatch(result, /^[ \t]+$/m);
@@ -66,7 +75,10 @@ test('blank lines inside nested code do not gain trailing spaces', async () => {
 test('preserves significant trailing whitespace within a template string', async () => {
     const text = 'const value = `first  \n second\n`;';
 
-    assert.equal(await md(fence('ts', text)), fence('ts', (await standalone('ts', text)).trimEnd()));
+    assert.equal(
+        await md(fence('ts', text)),
+        fence('ts', (await standalone('ts', text)).trimEnd()),
+    );
 });
 
 test('preserves delimiter length, code fence metadata and language', async () => {
@@ -86,7 +98,10 @@ test('ignores unknown languages, invalid samples and formatting opt-out', async 
         assert.equal(await md(input), input);
     }
 
-    assert.equal(await md(fence('ts', source), {embeddedLanguageFormatting: 'off'}), fence('ts', source));
+    assert.equal(
+        await md(fence('ts', source), {embeddedLanguageFormatting: 'off'}),
+        fence('ts', source),
+    );
     assert.equal(await md(fence('md', '#   heading')), fence('md', '# heading'));
 });
 
@@ -111,9 +126,12 @@ test('without a config file, retains native Markdown formatting options', async 
 
     try {
         const input = fence('ts', source);
-        const options = {filepath, parser: 'markdown', tabWidth: 3};
+        const options = {filepath, parser: 'markdown' as const, tabWidth: 3};
         const ordinary = await format(input, options);
-        const plugin = await format(input, {...options, plugins: [resolve('index.mjs')]});
+        const plugin = await format(input, {
+            ...options,
+            plugins: [resolve('dist/index.js')],
+        });
 
         assert.equal(await resolveConfig(filepath), null);
         assert.equal(plugin, ordinary);

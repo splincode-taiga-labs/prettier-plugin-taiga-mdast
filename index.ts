@@ -1,7 +1,11 @@
 import {dirname, resolve} from 'node:path';
 import {format, getSupportInfo, resolveConfig} from 'prettier';
+import type {Parser, Printer} from 'prettier';
 import {builders} from 'prettier/doc';
-import {parsers as markdownParsers, printers as markdownPrinters} from 'prettier/plugins/markdown';
+import {
+    parsers as markdownParsers,
+    printers as markdownPrinters,
+} from 'prettier/plugins/markdown';
 
 const markdown = markdownPrinters.mdast;
 const languages = getSupportInfo().then(({languages}) => languages);
@@ -11,26 +15,28 @@ const aliases = new Map([
     ['astro', '.astro'],
 ]);
 
-async function extensionFor(lang) {
+async function extensionFor(lang: string) {
     const name = lang.toLowerCase();
     const language = (await languages).find(
         ({name: label, aliases = [], extensions = []}) =>
-            label.toLowerCase() === name || aliases.includes(name) || extensions.includes('.' + name),
+            label.toLowerCase() === name ||
+            aliases.includes(name) ||
+            extensions.includes('.' + name),
     );
 
     return aliases.get(name) ?? language?.extensions?.[0];
 }
 
 // Use the original Markdown AST, but select our printer instead of Prettier's built-in one.
-export const parsers = {
+export const parsers: Record<string, Parser> = {
     markdown: {...markdownParsers.markdown, astFormat: 'taiga-mdast'},
 };
 
-export const printers = {
+export const printers: Record<string, Printer> = {
     'taiga-mdast': {
         ...markdown,
         embed(path, options) {
-            const embed = markdown.embed(path, options);
+            const embed = markdown.embed?.(path, options) ?? null;
             const {lang, type, isIndented} = path.node;
 
             if (
@@ -74,7 +80,12 @@ export const printers = {
                             lines.flatMap((line, index) =>
                                 index === lines.length - 1
                                     ? [line]
-                                    : [line, /[ \t]$/.test(line) ? builders.literalline : builders.hardline],
+                                    : [
+                                          line,
+                                          /[ \t]$/.test(line)
+                                              ? builders.literalline
+                                              : builders.hardline,
+                                      ],
                             ),
                         );
                     },

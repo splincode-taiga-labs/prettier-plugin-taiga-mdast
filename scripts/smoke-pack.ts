@@ -12,11 +12,23 @@ const version = require('prettier/package.json').version;
 
 try {
     const [pack] = JSON.parse(
-        execFileSync('npm', ['pack', '--json', '--pack-destination', dir], {cwd: root, encoding: 'utf8'}),
-    );
+        execFileSync('npm', ['pack', '--json', '--pack-destination', dir], {
+            cwd: root,
+            encoding: 'utf8',
+        }),
+    ) as Array<{filename: string; files: Array<{path: string}>}>;
 
-    assert.deepEqual(pack.files.map(({path}) => path).sort(), ['LICENSE', 'README.md', 'index.mjs', 'package.json']);
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({private: true, type: 'module'}));
+    assert.deepEqual(pack.files.map(({path}) => path).sort(), [
+        'LICENSE',
+        'README.md',
+        'dist/index.d.ts',
+        'dist/index.js',
+        'package.json',
+    ]);
+    writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({private: true, type: 'module'}),
+    );
     execFileSync(
         'npm',
         [
@@ -31,15 +43,24 @@ try {
         {cwd: dir, stdio: 'inherit'},
     );
     writeFileSync(
-        join(dir, 'prettier.config.mjs'),
+        join(dir, 'prettier.config.ts'),
         "export default {plugins: ['prettier-plugin-taiga-mdast'], tabWidth: 2, overrides: [{files: '*.ts', options: {tabWidth: 4}}]};\n",
     );
     writeFileSync(join(dir, 'example.md'), '```ts\nfunction f(){ return 1 }\n```\n');
     const cli = join(dir, 'node_modules/prettier/bin/prettier.cjs');
 
-    execFileSync(process.execPath, [cli, 'example.md', '--write'], {cwd: dir, stdio: 'inherit'});
-    assert.equal(readFileSync(join(dir, 'example.md'), 'utf8'), '```ts\nfunction f() {\n    return 1;\n}\n```\n');
-    execFileSync(process.execPath, [cli, 'example.md', '--check'], {cwd: dir, stdio: 'inherit'});
+    execFileSync(process.execPath, [cli, 'example.md', '--write'], {
+        cwd: dir,
+        stdio: 'inherit',
+    });
+    assert.equal(
+        readFileSync(join(dir, 'example.md'), 'utf8'),
+        '```ts\nfunction f() {\n    return 1;\n}\n```\n',
+    );
+    execFileSync(process.execPath, [cli, 'example.md', '--check'], {
+        cwd: dir,
+        stdio: 'inherit',
+    });
 } finally {
     rmSync(dir, {recursive: true, force: true});
 }

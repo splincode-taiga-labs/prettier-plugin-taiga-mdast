@@ -9,7 +9,7 @@ export default {
         ...taiga.overrides,
         {
             files: '*.md',
-            options: {plugins: [...plugins, '../../../index.mjs']},
+            options: {plugins: [...plugins, '../../../dist/index.js']},
         },
         {
             files: '*.astro',

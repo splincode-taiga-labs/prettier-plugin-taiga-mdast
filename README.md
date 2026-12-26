@@ -17,10 +17,12 @@ The package is not yet published. It can be installed from a locally built tarba
 
 ## Usage
 
-Add the plugin to your existing Prettier configuration; keep your existing formatting commands.
+Add the plugin to your existing Prettier configuration; keep your existing formatting commands. The examples below use a
+TypeScript configuration (Node.js 22.6+; versions before 22.18 require the type-stripping flag). The compiled plugin
+itself supports Node.js 20.19+.
 
-```js
-// prettier.config.mjs
+```ts
+// prettier.config.ts
 export default {
   plugins: ['prettier-plugin-taiga-mdast'],
   tabWidth: 2,
@@ -35,7 +37,7 @@ export default {
 
 With a shared Taiga configuration:
 
-```js
+```ts
 import taiga from '@taiga-ui/prettier-config';
 
 export default {
@@ -60,6 +62,9 @@ titles. Code without a recognized language, invalid snippets, indented code bloc
 `prettier-ignore`, and `embeddedLanguageFormatting: 'off'` retain Prettier's normal behavior.
 
 ## Development
+
+Use Node.js 24 or 26 for development (native TypeScript tests and configs). The npm package is compiled to JavaScript
+with declaration files before packing.
 
 ```bash
 npm ci

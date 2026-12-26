@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "rootDir": ".",
+        "strict": true,
+        "declaration": true,
+        "module": "NodeNext",
+        "outDir": "dist",
+        "target": "ES2022",
+        "types": ["node"],
+        "verbatimModuleSyntax": true
+    },
+    "include": ["index.ts"]
+}
